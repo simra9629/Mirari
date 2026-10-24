@@ -6,7 +6,7 @@
   align-items: center;
   justify-content: center;
   gap: 22px;
-  background: radial-gradient(ellipse at 50% 30%, #1c1e26 0%, #14161c 75%);
+  background: radial-gradient(ellipse 55% 50% at 50% 38%, #3a3730 0%, #1d1b19 55%, #100f0e 100%);
   padding: 24px;
 }
 

@@ -87,8 +87,36 @@ export function ImpossibleRoom() {
 
         <div className={styles.roomFrame}>
           <svg viewBox="0 0 320 240" className={styles.svg}>
-            <rect x="0" y="0" width="320" height="240" fill="#1a1c22" />
-            <line x1="0" y1="190" x2="320" y2="190" stroke="#3a3d47" strokeWidth={2} />
+            <defs>
+              <linearGradient id="ir-wall" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#262a36" />
+                <stop offset="1" stopColor="#1b1e27" />
+              </linearGradient>
+              <linearGradient id="ir-floor" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#2c2a2e" />
+                <stop offset="1" stopColor="#141317" />
+              </linearGradient>
+              <radialGradient id="ir-lamp" cx="50%" cy="0%" r="75%">
+                <stop offset="0" stopColor="#ffe9b8" stopOpacity="0.28" />
+                <stop offset="1" stopColor="#ffe9b8" stopOpacity="0" />
+              </radialGradient>
+              <radialGradient id="ir-vig" cx="50%" cy="50%" r="75%">
+                <stop offset="0.55" stopColor="#000" stopOpacity="0" />
+                <stop offset="1" stopColor="#000" stopOpacity="0.55" />
+              </radialGradient>
+              <pattern id="ir-wallpaper" width="16" height="16" patternUnits="userSpaceOnUse">
+                <path d="M8 3 L11 8 L8 13 L5 8 Z" fill="none" stroke="#fff" strokeOpacity="0.035" />
+              </pattern>
+            </defs>
+            <rect x="0" y="0" width="320" height="240" fill="url(#ir-wall)" />
+            <rect x="0" y="0" width="320" height="190" fill="url(#ir-wallpaper)" />
+            <rect x="0" y="176" width="320" height="14" fill="#1e2029" />
+            <line x1="0" y1="176" x2="320" y2="176" stroke="#3a3d47" strokeWidth={1} />
+            <rect x="0" y="190" width="320" height="50" fill="url(#ir-floor)" />
+            {[40, 90, 150, 220, 290].map((x) => (
+              <line key={x} x1={x} y1="190" x2={160 + (x - 160) * 1.5} y2="240" stroke="#000" strokeOpacity="0.28" strokeWidth={1} />
+            ))}
+            <line x1="0" y1="190" x2="320" y2="190" stroke="#4a4d58" strokeWidth={2} />
 
             {viewIndex === 0 && (
               <g>
@@ -169,6 +197,8 @@ export function ImpossibleRoom() {
                 )}
               </g>
             )}
+            <rect x="0" y="0" width="320" height="240" fill="url(#ir-lamp)" pointerEvents="none" />
+            <rect x="0" y="0" width="320" height="240" fill="url(#ir-vig)" pointerEvents="none" />
           </svg>
         </div>
 

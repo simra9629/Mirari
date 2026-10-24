@@ -40,6 +40,7 @@ export function Signal() {
     let raf = 0;
     let cellW = 10;
     let cellH = 10;
+    let dprRef = 1;
 
     function resize() {
       width = canvas.clientWidth;
@@ -48,6 +49,7 @@ export function Signal() {
       canvas.width = width * dpr;
       canvas.height = height * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      dprRef = dpr;
       cellW = width / puzzle.cols;
       cellH = height / puzzle.rows;
     }
@@ -71,6 +73,35 @@ export function Signal() {
           ctx.fillRect(x * cellW, y * cellH, cellW + 0.5, cellH + 0.5);
         }
       }
+
+      // CRT finish: horizontal tear while it's mostly noise, scanlines, phosphor bloom, glass vignette
+      if (!reducedMotion.current && alignment < 0.9) {
+        const band = Math.floor(Math.random() * height);
+        const bh = 2 + Math.random() * 10 * (1 - alignment);
+        ctx.globalAlpha = 0.5 * (1 - alignment);
+        ctx.drawImage(canvas, 0, band * dprRef, canvas.width, bh * dprRef, (Math.random() - 0.5) * 30 * (1 - alignment), band, width, bh);
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = "rgba(0, 0, 0, 0.16)";
+      for (let y = 0; y < height; y += 3) ctx.fillRect(0, y, width, 1);
+      if (alignment > 0.5) {
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = `rgba(80, 230, 250, ${0.1 * alignment})`;
+        ctx.fillRect(0, 0, width, height);
+        ctx.globalCompositeOperation = "source-over";
+      }
+      const vg = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.35, width / 2, height / 2, Math.max(width, height) * 0.7);
+      vg.addColorStop(0, "rgba(0,0,0,0)");
+      vg.addColorStop(1, "rgba(0,8,14,0.6)");
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, width, height);
+      const sweep = ((performance.now() / 4200) % 1) * (height + 60) - 30;
+      const sg = ctx.createLinearGradient(0, sweep - 30, 0, sweep + 30);
+      sg.addColorStop(0, "rgba(120,240,255,0)");
+      sg.addColorStop(0.5, "rgba(120,240,255,0.05)");
+      sg.addColorStop(1, "rgba(120,240,255,0)");
+      ctx.fillStyle = sg;
+      ctx.fillRect(0, sweep - 30, width, 60);
 
       raf = requestAnimationFrame(draw);
     }

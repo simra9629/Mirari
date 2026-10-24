@@ -126,6 +126,72 @@ export function Island() {
     let flavorTimer = 40 + rand() * 40;
     let dayClock = rand() * 500;
 
+    // ---- terrain cache: field (smoothed land mask), distance-to-land, per-cell land colour ----
+    const TS = 4;
+    const tcanvas = document.createElement("canvas");
+    tcanvas.width = GRID_W * TS;
+    tcanvas.height = GRID_H * TS;
+    const tctx = tcanvas.getContext("2d")!;
+    const terrain = {
+      grid: null as LandCell[][] | null,
+      canvas: tcanvas,
+      ctx: tctx,
+      img: tctx.createImageData(GRID_W * TS, GRID_H * TS),
+      field: new Float32Array(GRID_W * GRID_H),
+      dist: new Float32Array(GRID_W * GRID_H),
+      land: new Float32Array(GRID_W * GRID_H * 3),
+      noise: Float32Array.from({ length: GRID_W * GRID_H * TS * TS }, (_, i) => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); }),
+    };
+    const hexRgb = (h: string) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    function buildTerrain(grid: LandCell[][]) {
+      terrain.grid = grid;
+      // smoothed field
+      for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
+        let sum = 0, n = 0;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          const rr = r + dr, cc = c + dc;
+          if (rr < 0 || cc < 0 || rr >= GRID_H || cc >= GRID_W) { n++; continue; }
+          sum += grid[rr][cc].isLand ? 1 : 0; n++;
+        }
+        const own = grid[r][c].isLand ? 1 : 0;
+        terrain.field[r * GRID_W + c] = own * 0.5 + (sum / n) * 0.5;
+      }
+      // distance to land (chamfer-ish BFS)
+      const q: number[] = [];
+      terrain.dist.fill(99);
+      for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) if (grid[r][c].isLand) { terrain.dist[r * GRID_W + c] = 0; q.push(r * GRID_W + c); }
+      for (let qi = 0; qi < q.length; qi++) {
+        const i = q[qi], r = Math.floor(i / GRID_W), c = i % GRID_W;
+        for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const rr = r + dr, cc = c + dc;
+          if (rr < 0 || cc < 0 || rr >= GRID_H || cc >= GRID_W) continue;
+          const j = rr * GRID_W + cc;
+          if (terrain.dist[j] > terrain.dist[i] + 1) { terrain.dist[j] = terrain.dist[i] + 1; q.push(j); }
+        }
+      }
+    }
+    function refreshLandColours(grid: LandCell[][]) {
+      for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) {
+        const cell = grid[r][c];
+        let col: number[];
+        if (cell.isLand) {
+          col = hexRgb(STAGE_COLORS[cell.stage]);
+          const e = 0.9 + cell.elevation * 0.14;
+          col = col.map((v) => Math.min(255, v * e));
+        } else {
+          // water cells borrow their land neighbours' colour so the shoreline blends instead of fringing
+          let sr = 0, sg = 0, sb = 0, n = 0;
+          for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+            const nb = grid[r + dr]?.[c + dc];
+            if (nb?.isLand) { const h = hexRgb(STAGE_COLORS[Math.min(nb.stage, 1)]); sr += h[0]; sg += h[1]; sb += h[2]; n++; }
+          }
+          col = n ? [sr / n, sg / n, sb / n] : [217, 196, 138];
+        }
+        const i = (r * GRID_W + c) * 3;
+        terrain.land[i] = col[0]; terrain.land[i + 1] = col[1]; terrain.land[i + 2] = col[2];
+      }
+    }
+
     function resize() {
       width = canvas.clientWidth;
       height = canvas.clientHeight;
@@ -316,31 +382,114 @@ export function Island() {
       ctx.fillRect(0, 0, width, height);
 
       const grid = gridRef.current;
+      if (terrain.grid !== grid) buildTerrain(grid);
+      refreshLandColours(grid);
+
+      // terrain is painted into a small offscreen image (4px per cell) and scaled up with smoothing,
+      // so the coast becomes an organic edge instead of a stair-step of squares
+      const S = TS;
+      const img = terrain.img;
+      const px = img.data;
+      const lit = 0.8 + dayT * 0.28 - skyDark * 0.2;
+      for (let y = 0; y < GRID_H * S; y++) {
+        for (let x = 0; x < GRID_W * S; x++) {
+          const gx = (x + 0.5) / S - 0.5, gy = (y + 0.5) / S - 0.5;
+          const x0 = Math.max(0, Math.min(GRID_W - 2, Math.floor(gx))), y0 = Math.max(0, Math.min(GRID_H - 2, Math.floor(gy)));
+          const fx = Math.max(0, Math.min(1, gx - x0)), fy = Math.max(0, Math.min(1, gy - y0));
+          const i00 = y0 * GRID_W + x0, i10 = i00 + 1, i01 = i00 + GRID_W, i11 = i01 + 1;
+          const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+          let f = terrain.field[i00] * w00 + terrain.field[i10] * w10 + terrain.field[i01] * w01 + terrain.field[i11] * w11;
+          f += (terrain.noise[(y * GRID_W * S + x) % terrain.noise.length] - 0.5) * 0.12;
+          const dist = terrain.dist[i00] * w00 + terrain.dist[i10] * w10 + terrain.dist[i01] * w01 + terrain.dist[i11] * w11;
+          const o = (y * GRID_W * S + x) * 4;
+          let rr: number, gg: number, bb: number;
+          if (f > 0.5) {
+            const k = Math.min(1, (f - 0.5) * 4);
+            const lc = terrain.land;
+            rr = lc[i00 * 3] * w00 + lc[i10 * 3] * w10 + lc[i01 * 3] * w01 + lc[i11 * 3] * w11;
+            gg = lc[i00 * 3 + 1] * w00 + lc[i10 * 3 + 1] * w10 + lc[i01 * 3 + 1] * w01 + lc[i11 * 3 + 1] * w11;
+            bb = lc[i00 * 3 + 2] * w00 + lc[i10 * 3 + 2] * w10 + lc[i01 * 3 + 2] * w01 + lc[i11 * 3 + 2] * w11;
+            // wet sand where land meets water, darker/greener inland
+            const shore = 1 - k;
+            rr = rr * (1 - shore * 0.25) + 232 * shore * 0.25;
+            gg = gg * (1 - shore * 0.25) + 214 * shore * 0.25;
+            bb = bb * (1 - shore * 0.25) + 160 * shore * 0.25;
+            rr *= lit; gg *= lit; bb *= lit;
+          } else {
+            const d = Math.min(1, Math.max(0, (dist - 0.4) / 3.2));
+            // shallows glow turquoise over pale sand; the open sea falls away to the deep colour
+            rr = (wR + 8) * d + (wR + 40 + 40 * dayT) * (1 - d) * 0.6 + 38 * (1 - d) * (0.4 + dayT * 0.6) * (1 - skyDark);
+            gg = (wG + 12) * d + (wG + 78 + 60 * dayT) * (1 - d) * 0.9;
+            bb = (wB + 14) * d + (wB + 74 + 50 * dayT) * (1 - d) * 0.9;
+            // foam line at the coast
+            const foam = Math.max(0, 1 - Math.abs(f - 0.42) / 0.1) * (0.55 + 0.45 * Math.sin(t / 700 + x * 0.35 + y * 0.2));
+            rr += foam * 140; gg += foam * 150; bb += foam * 150;
+          }
+          px[o] = rr; px[o + 1] = gg; px[o + 2] = bb; px[o + 3] = 255;
+        }
+      }
+      terrain.ctx.putImageData(img, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(terrain.canvas, offsetX, offsetY, GRID_W * cellSize, GRID_H * cellSize);
+
+      // slow caustic ripples over open water
+      if (!reducedMotion.current) {
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 46; i++) {
+          const wx = offsetX + ((i * 137.5) % (GRID_W * cellSize));
+          const wy = offsetY + ((i * 71.3) % (GRID_H * cellSize));
+          const gc = Math.floor((wx - offsetX) / cellSize), gr = Math.floor((wy - offsetY) / cellSize);
+          const cell = grid[gr]?.[gc];
+          if (!cell || cell.isLand || terrain.dist[gr * GRID_W + gc] < 1.2) continue;
+          const ph = (t / 2600 + i * 0.37) % 1;
+          ctx.strokeStyle = `rgba(190,225,240,${0.22 * Math.sin(ph * Math.PI)})`;
+          ctx.beginPath();
+          ctx.ellipse(wx, wy, 5 + ph * 8, (5 + ph * 8) * 0.38, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // trees and growth, with soft shadows
       for (let r = 0; r < GRID_H; r++) {
         for (let c = 0; c < GRID_W; c++) {
           const cell = grid[r][c];
-          const x = offsetX + c * cellSize;
-          const y = offsetY + r * cellSize;
-          if (!cell.isLand) {
-            const shimmer = reducedMotion.current ? 0 : Math.sin(t / 900 + c * 0.3 + r * 0.2) * 6;
-            ctx.fillStyle = `rgb(${(wR + 8 + shimmer) | 0},${(wG + 12 + shimmer) | 0},${(wB + 14 + shimmer) | 0})`;
-            ctx.fillRect(x, y, cellSize + 0.5, cellSize + 0.5);
+          if (!cell.isLand || cell.stage < 1) continue;
+          const cx = offsetX + (c + 0.5) * cellSize, cy = offsetY + (r + 0.5) * cellSize;
+          const hsh = (n: number) => { const v = Math.sin((r * 31 + c * 17 + n) * 12.9898) * 43758.5453; return v - Math.floor(v); };
+          const sway = reducedMotion.current ? 0 : Math.sin(t / 1100 + c * 0.7 + r * 0.4) * 0.6;
+          if (cell.stage === 1 || cell.stage === 2) {
+            ctx.strokeStyle = cell.stage === 1 ? "rgba(120,160,70,0.9)" : "rgba(80,130,60,0.95)";
+            ctx.lineWidth = 1.2;
+            const n = cell.stage === 1 ? 2 : 4;
+            for (let k = 0; k < n; k++) {
+              const bx = cx + (hsh(k) - 0.5) * cellSize * 0.7, by = cy + (hsh(k + 9) - 0.3) * cellSize * 0.5;
+              ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + sway, by - cellSize * (0.22 + hsh(k + 3) * 0.14)); ctx.stroke();
+            }
             continue;
           }
-          ctx.fillStyle = STAGE_COLORS[cell.stage];
-          ctx.fillRect(x, y, cellSize + 0.5, cellSize + 0.5);
-          if (cell.stage >= 3) {
-            ctx.fillStyle = cell.stage === 5 ? "#1c3a22" : "#2c4a2f";
-            const r2 = cellSize * (cell.stage === 5 ? 0.36 : 0.28);
-            ctx.beginPath();
-            ctx.arc(x + cellSize / 2, y + cellSize / 2 - (cell.stage === 5 ? 1 : 0), r2, 0, Math.PI * 2);
-            ctx.fill();
+          const count = cell.stage === 3 ? 2 : cell.stage === 4 ? 3 : 4;
+          for (let k = 0; k < count; k++) {
+            const tx = cx + (hsh(k) - 0.5) * cellSize * 0.55, ty = cy + (hsh(k + 5) - 0.4) * cellSize * 0.5;
+            const tr = cellSize * (cell.stage === 5 ? 0.3 : 0.22 + hsh(k + 2) * 0.06);
+            ctx.fillStyle = "rgba(0,0,0,0.22)";
+            ctx.beginPath(); ctx.ellipse(tx + tr * 0.35, ty + tr * 0.55, tr * 0.95, tr * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+            const tg = ctx.createRadialGradient(tx + sway - tr * 0.3, ty - tr * 0.3, 0, tx + sway, ty, tr);
+            const base = cell.stage === 5 ? [48, 100, 60] : cell.stage === 4 ? [66, 128, 66] : [92, 150, 72];
+            tg.addColorStop(0, `rgb(${base[0] + 45},${base[1] + 45},${base[2] + 30})`);
+            tg.addColorStop(1, `rgb(${base[0] * lit | 0},${base[1] * lit | 0},${base[2] * lit | 0})`);
+            ctx.fillStyle = tg;
+            ctx.beginPath(); ctx.arc(tx + sway, ty, tr, 0, Math.PI * 2); ctx.fill();
           }
-          if (wet) {
-            ctx.fillStyle = "rgba(120,160,200,0.12)";
-            ctx.fillRect(x, y, cellSize + 0.5, cellSize + 0.5);
+          if (cell.stage === 4 && hsh(40) > 0.55) {
+            ctx.fillStyle = hsh(41) > 0.5 ? "#f4a8c4" : "#f6e07a";
+            ctx.beginPath(); ctx.arc(cx + (hsh(42) - 0.5) * cellSize * 0.5, cy + (hsh(43) - 0.5) * cellSize * 0.4, 1.6, 0, Math.PI * 2); ctx.fill();
           }
         }
+      }
+      if (wet) {
+        ctx.fillStyle = "rgba(110,150,200,0.10)";
+        ctx.fillRect(0, 0, width, height);
       }
 
       // Rain streaks

@@ -10,6 +10,7 @@ export function ExperienceLayout({
   accent,
   background,
   light,
+  atmosphere = true,
   children,
 }: {
   title: string;
@@ -18,6 +19,8 @@ export function ExperienceLayout({
   background?: string;
   /** Set when the experience's own background is light — flips the chrome text to dark. */
   light?: boolean;
+  /** The shared glow / vignette / grain layer. Off for experiences with their own painted look. */
+  atmosphere?: boolean;
   children: ReactNode;
 }) {
   const wrapStyle = {
@@ -40,6 +43,13 @@ export function ExperienceLayout({
         </div>
       </div>
       <div className={styles.stage}>{children}</div>
+      {atmosphere && (
+        <div className={styles.atmosphere} aria-hidden="true">
+          <div className={styles.glow} />
+          <div className={styles.vignette} />
+          <div className={styles.grain} />
+        </div>
+      )}
     </div>
   );
 }

@@ -84,6 +84,8 @@ export function LastFirefly() {
       }
     }
 
+    const trail: { x: number; y: number; life: number }[] = [];
+
     function draw() {
       if (!reducedMotion.current) {
         playerPos.current.x += (playerCell.current.col - playerPos.current.x) * 0.25;
@@ -94,8 +96,19 @@ export function LastFirefly() {
       }
 
       ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = "#030402";
+      const night = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * 0.7);
+      night.addColorStop(0, "#07100a");
+      night.addColorStop(1, "#010201");
+      ctx.fillStyle = night;
       ctx.fillRect(0, 0, width, height);
+      const tNow = performance.now();
+      // drifting pollen / distant specks, so the dark is never perfectly still
+      for (let i = 0; i < 40; i++) {
+        const sx = (((Math.sin(i * 91.3) * 43758.5) % 1 + 1) % 1) * width + Math.sin(tNow / 3000 + i) * 8;
+        const sy = (((Math.sin(i * 17.7 + 3) * 24634.6) % 1 + 1) % 1) * height + Math.cos(tNow / 3400 + i) * 8;
+        ctx.fillStyle = `rgba(190, 230, 160, ${0.05 + 0.06 * Math.abs(Math.sin(tNow / 1500 + i))})`;
+        ctx.fillRect(sx, sy, 1.5, 1.5);
+      }
 
       const px = offsetX + (playerPos.current.x + 0.5) * cellSize;
       const py = offsetY + (playerPos.current.y + 0.5) * cellSize;
@@ -112,6 +125,15 @@ export function LastFirefly() {
         ctx.fill();
       }
 
+      // warm light pooled on the ground around the firefly
+      const flick = 0.85 + 0.15 * Math.sin(tNow / 170) * Math.sin(tNow / 410);
+      const pool = ctx.createRadialGradient(px, py, 0, px, py, cellSize * (lightRadius + 0.7));
+      pool.addColorStop(0, `rgba(255, 226, 150, ${0.2 * flick})`);
+      pool.addColorStop(0.6, `rgba(180, 200, 90, ${0.07 * flick})`);
+      pool.addColorStop(1, "rgba(120, 160, 60, 0)");
+      ctx.fillStyle = pool;
+      ctx.fillRect(px - cellSize * (lightRadius + 1), py - cellSize * (lightRadius + 1), cellSize * (lightRadius + 1) * 2, cellSize * (lightRadius + 1) * 2);
+
       // Maze walls, lit only near the player.
       ctx.lineCap = "round";
       for (let r = 0; r < maze.rows; r++) {
@@ -122,8 +144,10 @@ export function LastFirefly() {
           const cell = maze.cells[r][c];
           const x0 = offsetX + c * cellSize;
           const y0 = offsetY + r * cellSize;
-          ctx.strokeStyle = `rgba(216, 224, 200, ${0.5 * alpha})`;
-          ctx.lineWidth = 2;
+          const wallPath = () => {};
+          void wallPath;
+          ctx.strokeStyle = `rgba(28, 58, 30, ${0.85 * alpha})`;
+          ctx.lineWidth = Math.max(5, cellSize * 0.16);
           ctx.beginPath();
           if (cell.top) {
             ctx.moveTo(x0, y0);
@@ -142,11 +166,19 @@ export function LastFirefly() {
             ctx.lineTo(x0, y0 + cellSize);
           }
           ctx.stroke();
+          ctx.strokeStyle = `rgba(214, 232, 168, ${0.55 * alpha})`;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
 
           if (r === maze.goal.row && c === maze.goal.col && alpha > 0) {
-            ctx.fillStyle = `rgba(255, 216, 107, ${0.6 * alpha})`;
+            const gg = ctx.createRadialGradient(x0 + cellSize / 2, y0 + cellSize / 2, 0, x0 + cellSize / 2, y0 + cellSize / 2, cellSize * 0.8);
+            gg.addColorStop(0, `rgba(255, 224, 130, ${0.55 * alpha})`);
+            gg.addColorStop(1, "rgba(255, 200, 90, 0)");
+            ctx.fillStyle = gg;
+            ctx.beginPath(); ctx.arc(x0 + cellSize / 2, y0 + cellSize / 2, cellSize * 0.8, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = `rgba(255, 236, 160, ${0.95 * alpha})`;
             ctx.beginPath();
-            ctx.arc(x0 + cellSize / 2, y0 + cellSize / 2, cellSize * 0.22, 0, Math.PI * 2);
+            ctx.arc(x0 + cellSize / 2, y0 + cellSize / 2, cellSize * 0.18, 0, Math.PI * 2);
             ctx.fill();
           }
         }
@@ -161,10 +193,29 @@ export function LastFirefly() {
       ctx.arc(px, py, cellSize * lightRadius * 0.9, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = "#ffe29a";
-      ctx.beginPath();
-      ctx.arc(px, py, cellSize * 0.14, 0, Math.PI * 2);
-      ctx.fill();
+      // trail of sparks
+      trail.push({ x: px, y: py, life: 1 });
+      if (trail.length > 26) trail.shift();
+      for (const sp of trail) {
+        sp.life -= 0.04;
+        if (sp.life <= 0) continue;
+        ctx.fillStyle = `rgba(255, 226, 154, ${sp.life * 0.4})`;
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, cellSize * 0.05 * sp.life, 0, Math.PI * 2); ctx.fill();
+      }
+      const fl = 0.8 + 0.2 * Math.sin(tNow / 140);
+      const core = ctx.createRadialGradient(px, py, 0, px, py, cellSize * 0.5);
+      core.addColorStop(0, `rgba(255, 244, 190, ${0.9 * fl})`);
+      core.addColorStop(1, "rgba(255, 226, 154, 0)");
+      ctx.fillStyle = core;
+      ctx.beginPath(); ctx.arc(px, py, cellSize * 0.5, 0, Math.PI * 2); ctx.fill();
+      const wing = Math.sin(tNow / 40) * 0.5;
+      ctx.fillStyle = "rgba(220, 240, 255, 0.45)";
+      ctx.beginPath(); ctx.ellipse(px - cellSize * 0.05, py - cellSize * 0.12, cellSize * 0.12, cellSize * 0.05, -0.6 + wing, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(px + cellSize * 0.05, py - cellSize * 0.12, cellSize * 0.12, cellSize * 0.05, 0.6 - wing, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#2a2418";
+      ctx.beginPath(); ctx.ellipse(px, py - cellSize * 0.03, cellSize * 0.05, cellSize * 0.1, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffe9a0";
+      ctx.beginPath(); ctx.ellipse(px, py + cellSize * 0.08, cellSize * 0.07, cellSize * 0.09, 0, 0, Math.PI * 2); ctx.fill();
 
       raf = requestAnimationFrame(draw);
     }

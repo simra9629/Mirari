@@ -63,12 +63,10 @@ export function LittleAlchemist() {
   const toastTimer = useRef<number | null>(null);
   const [labEvent, setLabEvent] = useState<LabEvent | null>(null);
   const [soundOn, setSoundOn] = useState(false);
-  const [stageNote, setStageNote] = useState<string | null>(null);
   const [reduced] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   const audio = useRef<LabAudio | null>(null);
   const eventKey = useRef(0);
   const prevStage = useRef(0);
-  const noteTimer = useRef<number | null>(null);
 
   const discoveredList = Array.from(known.values());
   const stage = getStage(discoveredList.length);
@@ -217,7 +215,6 @@ export function LittleAlchemist() {
 
   useEffect(() => () => {
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    if (noteTimer.current) window.clearTimeout(noteTimer.current);
     audio.current?.stop();
   }, []);
 
@@ -229,15 +226,12 @@ export function LittleAlchemist() {
     audio.current?.setStage(stageIndex);
     if (!grew) return;
     audio.current?.stageUp();
-    setStageNote(`${stage.name} — ${stage.flavor}`);
-    if (noteTimer.current) window.clearTimeout(noteTimer.current);
-    noteTimer.current = window.setTimeout(() => setStageNote(null), 5200);
-  }, [stageIndex, stage]);
+  }, [stageIndex]);
 
   useEffect(() => { if (audio.current) audio.current.heat = condition === "heat" ? 1 : 0; }, [condition]);
 
   return (
-    <ExperienceLayout title="Little Alchemist" category="Game" accent="#F56FA8" background="#120a16">
+    <ExperienceLayout title="Little Alchemist" category="Game" accent="#F56FA8" background="#120a16" atmosphere={false}>
       <div className={styles.stage}>
         <LabScene
           className={styles.lab}
@@ -247,18 +241,13 @@ export function LittleAlchemist() {
           event={labEvent}
           reduced={reduced}
         />
-        {stageNote && (
-          <div className={styles.stageNote} ref={(el) => { if (el && !reduced) gsap.fromTo(el, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.8, ease: "power2.out" }); }}>
-            {stageNote}
-          </div>
-        )}
         <div className={styles.topBar}>
           <p className={styles.progress}>{discoveredList.length} discovered</p>
-          <div className={styles.stageBadge} title={stage.flavor}>
+          <div className={styles.stageBadge}>
             {stage.name}
             {upcoming && <span className={styles.stageNext}> · {upcoming.threshold - discoveredList.length} to {upcoming.name}</span>}
           </div>
-          <button type="button" className={styles.journalToggle} onClick={toggleSound} aria-pressed={soundOn} title="The furnace crackles, the flasks bubble, glass clinks. Quiet until you turn it on.">
+          <button type="button" className={styles.journalToggle} onClick={toggleSound} aria-pressed={soundOn} title="Ambient lab sound. Quiet until you turn it on.">
             Sound {soundOn ? "on" : "off"}
           </button>
           <button type="button" className={styles.journalToggle} onClick={() => setJournalOpen((o) => !o)}>

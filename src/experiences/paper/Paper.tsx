@@ -168,56 +168,93 @@ export function Paper() {
                 <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves={2} seed={turbulenceSeed} result="noise" />
                 <feDisplacementMap in="SourceGraphic" in2="noise" scale={displacement} />
               </filter>
+              <linearGradient id="paper-grad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="#f7f4ec" />
+                <stop offset="0.55" stopColor="#ebe6da" />
+                <stop offset="1" stopColor="#d9d3c4" />
+              </linearGradient>
+              <filter id="paper-tex" x="0" y="0" width="100%" height="100%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves={3} seed={7} result="n" />
+                <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.35  0 0 0 0 0.3  0 0 0 0 0.22  0 0 0 0.55 -0.12" />
+              </filter>
+              <filter id="paper-shadow" x="-30%" y="-30%" width="160%" height="170%">
+                <feDropShadow dx="0" dy="14" stdDeviation="14" floodColor="#000" floodOpacity="0.55" />
+                <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#000" floodOpacity="0.35" />
+              </filter>
+              <linearGradient id="crease-v" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stopColor="#000" stopOpacity="0" />
+                <stop offset="0.5" stopColor="#000" stopOpacity="0.16" />
+                <stop offset="1" stopColor="#fff" stopOpacity="0.28" />
+              </linearGradient>
+              <linearGradient id="crease-h" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#000" stopOpacity="0" />
+                <stop offset="0.5" stopColor="#000" stopOpacity="0.16" />
+                <stop offset="1" stopColor="#fff" stopOpacity="0.28" />
+              </linearGradient>
             </defs>
 
             {!torn && (
+              <g filter="url(#paper-shadow)" style={{ transition: "transform 500ms ease" }}>
               <g
                 transform={`translate(160,200) rotate(${jitter}) translate(${-width / 2},${-height / 2})`}
                 filter={displacement > 0 ? "url(#paper-crumple)" : undefined}
               >
-                <rect width={width} height={height} rx={4} fill="#e7eaf0" />
+                <rect width={width} height={height} rx={3} fill="url(#paper-grad)" style={{ transition: "width 500ms cubic-bezier(.2,.8,.2,1), height 500ms cubic-bezier(.2,.8,.2,1)" }} />
+                <rect width={width} height={height} rx={3} filter="url(#paper-tex)" opacity={0.55} style={{ transition: "width 500ms cubic-bezier(.2,.8,.2,1), height 500ms cubic-bezier(.2,.8,.2,1)" }} />
                 {vCreaseCount > 0 &&
                   Array.from({ length: vCreaseCount }).map((_, i) => {
                     const x = (width / (vCreaseCount + 1)) * (i + 1);
                     return (
+                      <g key={`v${i}`}>
+                      <rect x={x - 9} y={0} width={18} height={height} fill="url(#crease-v)" opacity={vCreaseGhost ? 0.4 : 1} />
                       <line
-                        key={`v${i}`}
                         x1={x} y1={4} x2={x} y2={height - 4}
-                        stroke="#9aa4b4" strokeWidth={1.2} opacity={vCreaseGhost ? 0.22 : 0.6}
+                        stroke="#8a8372" strokeWidth={1} opacity={vCreaseGhost ? 0.25 : 0.55}
                       />
+                      </g>
                     );
                   })}
                 {hCreaseCount > 0 &&
                   Array.from({ length: hCreaseCount }).map((_, i) => {
                     const y = (height / (hCreaseCount + 1)) * (i + 1);
                     return (
+                      <g key={`h${i}`}>
+                      <rect x={0} y={y - 9} width={width} height={18} fill="url(#crease-h)" opacity={hCreaseGhost ? 0.4 : 1} />
                       <line
-                        key={`h${i}`}
                         x1={4} y1={y} x2={width - 4} y2={y}
-                        stroke="#9aa4b4" strokeWidth={1.2} opacity={hCreaseGhost ? 0.22 : 0.6}
+                        stroke="#8a8372" strokeWidth={1} opacity={hCreaseGhost ? 0.25 : 0.55}
                       />
+                      </g>
                     );
                   })}
+              </g>
               </g>
             )}
 
             {torn && (
+              <g filter="url(#paper-shadow)">
               <g filter={displacement > 0 ? "url(#paper-crumple)" : undefined}>
                 {Array.from({ length: pieces }).map((_, i) => {
                   const centerOffset = i - (pieces - 1) / 2;
                   const rotation = centerOffset * 5;
                   const startX = 160 - totalPieceWidth / 2 + i * (pieceWidth + 6);
                   const startY = 200 - height / 2 + Math.abs(centerOffset) * 4;
-                  const shade = i % 2 === 0 ? "#e7eaf0" : "#dde1e8";
+                  const shade = i % 2 === 0 ? "#efebe0" : "#e4dfd2";
                   return (
                     <g key={i} transform={`translate(${startX},${startY}) rotate(${rotation})`}>
                       <polygon
                         points={piecePolygon(pieceWidth, height, i > 0, i < pieces - 1)}
                         fill={shade}
                       />
+                      <polygon
+                        points={piecePolygon(pieceWidth, height, i > 0, i < pieces - 1)}
+                        fill="url(#paper-grad)"
+                        opacity={0.8}
+                      />
                     </g>
                   );
                 })}
+              </g>
               </g>
             )}
           </svg>

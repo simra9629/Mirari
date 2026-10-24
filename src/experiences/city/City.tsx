@@ -329,169 +329,253 @@ export function City() {
       dragging = false;
     }
 
+    const shade = (hex: string, k: number) => {
+      const n = parseInt(hex.slice(1), 16);
+      const f = (v: number) => Math.max(0, Math.min(255, Math.round(v * k)));
+      return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
+    };
+
     function drawRoad(r: number, c: number, x: number, y: number, isBridge: boolean) {
-      ctx.fillStyle = isBridge ? "#8a6a45" : "#4a4d55";
-      ctx.fillRect(x, y, cellSize, cellSize);
-      const connectsUp = isRoadLike(getCell(r - 1, c));
-      const connectsDown = isRoadLike(getCell(r + 1, c));
-      const connectsLeft = isRoadLike(getCell(r, c - 1));
-      const connectsRight = isRoadLike(getCell(r, c + 1));
-      ctx.strokeStyle = isBridge ? "rgba(230,220,200,0.5)" : "rgba(230,230,235,0.35)";
-      ctx.lineWidth = 1;
-      ctx.setLineDash([3, 3]);
-      const cx = x + cellSize / 2;
-      const cy = y + cellSize / 2;
+      const up = isRoadLike(getCell(r - 1, c));
+      const down = isRoadLike(getCell(r + 1, c));
+      const left = isRoadLike(getCell(r, c - 1));
+      const right = isRoadLike(getCell(r, c + 1));
+      const w = cellSize;
+      ctx.fillStyle = isBridge ? "#7a5c3b" : "#3a3d46";
+      ctx.fillRect(x, y, w, w);
+      if (isBridge) {
+        // planks and rails
+        ctx.strokeStyle = "rgba(20,10,0,0.28)";
+        ctx.lineWidth = 1;
+        const horiz = left || right;
+        for (let i = 1; i < 5; i++) {
+          ctx.beginPath();
+          if (horiz) { ctx.moveTo(x + (w * i) / 5, y); ctx.lineTo(x + (w * i) / 5, y + w); }
+          else { ctx.moveTo(x, y + (w * i) / 5); ctx.lineTo(x + w, y + (w * i) / 5); }
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#c9b48a";
+        if (horiz) { ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y + w - 2, w, 2); }
+        else { ctx.fillRect(x, y, 2, w); ctx.fillRect(x + w - 2, y, 2, w); }
+        return;
+      }
+      // pavement on the sides with no road, so streets read as streets
+      ctx.fillStyle = "#6a6d76";
+      const k = Math.max(2, w * 0.1);
+      if (!up) ctx.fillRect(x, y, w, k);
+      if (!down) ctx.fillRect(x, y + w - k, w, k);
+      if (!left) ctx.fillRect(x, y, k, w);
+      if (!right) ctx.fillRect(x + w - k, y, k, w);
+      const cx = x + w / 2, cy = y + w / 2;
+      ctx.strokeStyle = "rgba(240,205,110,0.75)";
+      ctx.lineWidth = Math.max(1, w * 0.045);
+      ctx.setLineDash([w * 0.16, w * 0.12]);
       ctx.beginPath();
-      if (connectsUp) { ctx.moveTo(cx, y); ctx.lineTo(cx, cy); }
-      if (connectsDown) { ctx.moveTo(cx, cy); ctx.lineTo(cx, y + cellSize); }
-      if (connectsLeft) { ctx.moveTo(x, cy); ctx.lineTo(cx, cy); }
-      if (connectsRight) { ctx.moveTo(cx, cy); ctx.lineTo(x + cellSize, cy); }
+      if (up) { ctx.moveTo(cx, y); ctx.lineTo(cx, cy); }
+      if (down) { ctx.moveTo(cx, cy); ctx.lineTo(cx, y + w); }
+      if (left) { ctx.moveTo(x, cy); ctx.lineTo(cx, cy); }
+      if (right) { ctx.moveTo(cx, cy); ctx.lineTo(x + w, cy); }
       ctx.stroke();
       ctx.setLineDash([]);
     }
 
-    function drawBuilding(cell: Cell, r: number, c: number, x: number, y: number) {
-      const pad = cellSize * (cell.level === 1 ? 0.26 : cell.level === 2 ? 0.15 : 0.05);
+    function drawGround(cell: Cell, r: number, c: number, x: number, y: number, t: number) {
+      const w = cellSize;
+      if (cell.type === "empty") {
+        const v = cellHash(r, c, 12);
+        ctx.fillStyle = shade("#28341f", 0.92 + v * 0.2);
+        ctx.fillRect(x, y, w + 0.5, w + 0.5);
+        if (v > 0.55) {
+          ctx.strokeStyle = "rgba(110,150,80,0.35)";
+          ctx.lineWidth = 1;
+          for (let i = 0; i < 3; i++) {
+            const gx = x + cellHash(r, c, 20 + i) * w, gy = y + cellHash(r, c, 30 + i) * w;
+            ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + 1, gy - 3); ctx.stroke();
+          }
+        }
+        if (v > 0.93) {
+          ctx.fillStyle = cellHash(r, c, 99) > 0.5 ? "#e8c9d6" : "#f2e6a0";
+          ctx.beginPath(); ctx.arc(x + cellHash(r, c, 50) * w, y + cellHash(r, c, 51) * w, 1.3, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (cell.type === "water") {
+        const g = ctx.createLinearGradient(x, y, x, y + w);
+        g.addColorStop(0, "#4a7a9a");
+        g.addColorStop(1, "#365d7c");
+        ctx.fillStyle = g;
+        ctx.fillRect(x, y, w + 0.5, w + 0.5);
+        if (!reducedMotion.current) {
+          const ph = Math.sin(t / 800 + x * 0.06 + y * 0.03);
+          ctx.strokeStyle = `rgba(200,230,245,${0.18 + 0.12 * ph})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(x + w * 0.15, y + w * 0.35 + ph * 1.5); ctx.quadraticCurveTo(x + w * 0.4, y + w * 0.25 + ph * 1.5, x + w * 0.65, y + w * 0.35 + ph * 1.5); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x + w * 0.3, y + w * 0.7 - ph * 1.5); ctx.quadraticCurveTo(x + w * 0.55, y + w * 0.6 - ph * 1.5, x + w * 0.85, y + w * 0.7 - ph * 1.5); ctx.stroke();
+        }
+      } else if (cell.type === "road" || cell.type === "bridge") {
+        drawRoad(r, c, x, y, cell.type === "bridge");
+      } else if (cell.type === "park") {
+        ctx.fillStyle = "#3d6b43";
+        ctx.fillRect(x, y, w + 0.5, w + 0.5);
+        ctx.fillStyle = "rgba(255,255,255,0.05)";
+        ctx.fillRect(x, y, w, w * 0.5);
+      } else if (cell.type === "plaza") {
+        ctx.fillStyle = "#cfc4b2";
+        ctx.fillRect(x, y, w + 0.5, w + 0.5);
+        ctx.strokeStyle = "rgba(90,75,55,0.25)";
+        ctx.lineWidth = 1;
+        for (let i = 1; i < 4; i++) {
+          ctx.beginPath(); ctx.moveTo(x + (w * i) / 4, y); ctx.lineTo(x + (w * i) / 4, y + w); ctx.moveTo(x, y + (w * i) / 4); ctx.lineTo(x + w, y + (w * i) / 4); ctx.stroke();
+        }
+        const cx = x + w / 2, cy = y + w / 2;
+        const pulse = reducedMotion.current ? 0.5 : (Math.sin(t / 420) + 1) / 2;
+        ctx.fillStyle = "#6f98bd";
+        ctx.beginPath(); ctx.arc(cx, cy, w * 0.26, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = `rgba(230,245,255,${0.4 + 0.4 * pulse})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(cx, cy, w * (0.1 + pulse * 0.12), 0, Math.PI * 2); ctx.stroke();
+      } else {
+        // school / hospital / factory sit on a paved lot
+        ctx.fillStyle = "#4d5059";
+        ctx.fillRect(x, y, w + 0.5, w + 0.5);
+      }
+    }
+
+    function drawBlock(bx: number, by: number, bw: number, bh: number, hh: number, roof: string, wall: string) {
+      // shadow thrown down and to the right
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.beginPath();
+      ctx.moveTo(bx + bw, by + bh);
+      ctx.lineTo(bx + bw + hh * 0.7, by + bh - hh * 0.1);
+      ctx.lineTo(bx + bw + hh * 0.7 + 1, by + bh + hh * 0.45);
+      ctx.lineTo(bx + 1, by + bh + hh * 0.45);
+      ctx.lineTo(bx, by + bh);
+      ctx.closePath();
+      ctx.fill();
+      // front wall, then the roof above it
+      ctx.fillStyle = wall;
+      ctx.fillRect(bx, by + bh - hh, bw, hh);
+      ctx.fillStyle = roof;
+      ctx.fillRect(bx, by - hh, bw, bh);
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.fillRect(bx, by - hh, bw, Math.max(1, bh * 0.06));
+      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      ctx.fillRect(bx, by + bh - hh, bw, 1.2);
+    }
+
+    function drawBuilding(cell: Cell, r: number, c: number, x: number, y: number, t: number) {
+      const pad = cellSize * (cell.level === 1 ? 0.24 : cell.level === 2 ? 0.14 : 0.07);
       const w = cellSize - pad * 2;
       const h = cellSize - pad * 2;
       const bx = x + pad;
-      const by = y + pad;
+      const by = y + pad + cellSize * 0.18;
+      const hh = cellSize * (cell.level === 1 ? 0.3 : cell.level === 2 ? 0.58 : 0.95);
       const palette = cell.use === "commercial" ? COMMERCIAL_COLORS : RESIDENTIAL_COLORS;
       const colors = palette[cell.level - 1];
-      const tint = Math.floor(cellHash(r, c, 771) * colors.length);
-      const color = colors[tint % colors.length];
-
-      ctx.fillStyle = "rgba(0,0,0,0.2)";
-      ctx.fillRect(bx + 1.5, by + 1.5, w, h);
-
-      ctx.fillStyle = color;
-      ctx.fillRect(bx, by, w, h);
-
-      ctx.fillStyle = "rgba(255,255,255,0.25)";
-      ctx.fillRect(bx, by, w, Math.max(1.5, h * 0.12));
-
-      if (cell.level >= 2) {
-        ctx.fillStyle = "rgba(20,20,25,0.35)";
-        const rows = cell.level === 3 ? 3 : 2;
-        for (let i = 0; i < rows; i++) {
-          ctx.fillRect(bx + w * 0.2, by + h * (0.32 + i * 0.22), w * 0.18, h * 0.1);
-          ctx.fillRect(bx + w * 0.58, by + h * (0.32 + i * 0.22), w * 0.18, h * 0.1);
+      const color = colors[Math.floor(cellHash(r, c, 771) * colors.length) % colors.length];
+      drawBlock(bx, by, w, h, hh, shade(color, 1.08), shade(color, 0.72));
+      const top = by - hh;
+      if (cell.use === "residential" && cell.level < 3) {
+        // pitched roof: two tones and a ridge
+        ctx.fillStyle = "rgba(120,50,30,0.55)";
+        ctx.fillRect(bx, top, w, h * 0.5);
+        ctx.fillStyle = "rgba(255,230,200,0.18)";
+        ctx.fillRect(bx, top + h * 0.5, w, h * 0.5);
+        ctx.fillStyle = "rgba(0,0,0,0.3)";
+        ctx.fillRect(bx, top + h * 0.5 - 0.5, w, 1);
+      } else {
+        // flat roof: little rooftop units
+        ctx.fillStyle = "rgba(0,0,0,0.22)";
+        ctx.fillRect(bx + w * 0.15, top + h * 0.2, w * 0.28, h * 0.22);
+        ctx.fillStyle = "rgba(255,255,255,0.2)";
+        ctx.fillRect(bx + w * 0.55, top + h * 0.5, w * 0.25, h * 0.2);
+      }
+      // windows on the wall, a few lit and gently flickering
+      const rows = cell.level === 3 ? 4 : cell.level === 2 ? 2 : 1;
+      const cols = Math.max(2, Math.round(w / (cellSize * 0.22)));
+      const wallTop = by + h - hh;
+      for (let i = 0; i < rows; i++) {
+        for (let j = 0; j < cols; j++) {
+          const lit = cellHash(r * 7 + i, c * 5 + j, 313) > 0.55;
+          const flick = lit && !reducedMotion.current ? 0.8 + 0.2 * Math.sin(t / 500 + i * 3 + j * 5 + r) : 1;
+          ctx.fillStyle = lit ? `rgba(255,224,140,${0.9 * flick})` : "rgba(20,24,40,0.55)";
+          const ww = Math.max(1.5, w / (cols * 2.1)), wh = Math.max(1.5, hh / (rows * 2.2));
+          ctx.fillRect(bx + (w / cols) * (j + 0.5) - ww / 2, wallTop + (hh / rows) * (i + 0.5) - wh / 2, ww, wh);
         }
       }
     }
 
-    function drawPark(x: number, y: number, r: number, c: number) {
-      ctx.fillStyle = "#3f6b45";
-      ctx.fillRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
-      const variant = Math.floor(cellHash(r, c, 331) * 3);
-      const spots: [number, number][] = variant === 0 ? [[0.5, 0.5]] : variant === 1 ? [[0.35, 0.4], [0.65, 0.65]] : [[0.3, 0.6], [0.6, 0.35], [0.7, 0.7]];
-      ctx.fillStyle = "#2c4a33";
-      for (const [fx, fy] of spots) {
-        ctx.beginPath();
-        ctx.arc(x + cellSize * fx, y + cellSize * fy, cellSize * 0.14, 0, Math.PI * 2);
-        ctx.fill();
+    function drawTree(tx: number, ty: number, tr: number, t: number, seed: number) {
+      const sway = reducedMotion.current ? 0 : Math.sin(t / 900 + seed * 3) * 0.7;
+      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      ctx.beginPath(); ctx.ellipse(tx + tr * 0.4, ty + tr * 0.7, tr * 0.95, tr * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#4a3320";
+      ctx.fillRect(tx - 1, ty - tr * 0.1, 2, tr * 0.8);
+      const g = ctx.createRadialGradient(tx - tr * 0.3 + sway, ty - tr * 0.9, 0, tx + sway, ty - tr * 0.7, tr * 1.1);
+      g.addColorStop(0, "#7fbf6a");
+      g.addColorStop(1, "#2f6a3a");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(tx + sway, ty - tr * 0.7, tr, 0, Math.PI * 2); ctx.fill();
+    }
+
+    function drawStructure(cell: Cell, r: number, c: number, x: number, y: number, t: number) {
+      const w = cellSize;
+      if (cell.type === "building") {
+        drawBuilding(cell, r, c, x, y, t);
+      } else if (cell.type === "park") {
+        const variant = Math.floor(cellHash(r, c, 331) * 3);
+        const spots: [number, number][] = variant === 0 ? [[0.5, 0.65]] : variant === 1 ? [[0.32, 0.55], [0.68, 0.78]] : [[0.28, 0.75], [0.6, 0.5], [0.72, 0.82]];
+        spots.forEach(([fx, fy], i) => drawTree(x + w * fx, y + w * fy, w * (0.17 + 0.04 * cellHash(r, c, 60 + i)), t, r + c + i));
+      } else if (cell.type === "school") {
+        const pad = w * 0.14;
+        drawBlock(x + pad, y + w * 0.34, w - pad * 2, w * 0.5, w * 0.34, "#e0cfae", "#a89570");
+        ctx.fillStyle = "#8f6fd0";
+        ctx.beginPath(); ctx.moveTo(x + w / 2, y - w * 0.12); ctx.lineTo(x + w - pad, y + w * 0.34 - w * 0.34 + 1); ctx.lineTo(x + pad, y + w * 0.34 - w * 0.34 + 1); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#f4efe2";
+        ctx.fillRect(x + w / 2 - 1, y - w * 0.28, 1.2, w * 0.18);
+        ctx.fillStyle = "#e86a6a";
+        ctx.fillRect(x + w / 2 + 0.2, y - w * 0.28, w * 0.12, w * 0.07);
+      } else if (cell.type === "hospital") {
+        const pad = w * 0.12;
+        drawBlock(x + pad, y + w * 0.3, w - pad * 2, w * 0.54, w * 0.5, "#f0f0ea", "#bdbdb4");
+        const cx = x + w / 2, cy = y + w * 0.3 - w * 0.5 + w * 0.27, s = w * 0.11;
+        ctx.fillStyle = "#d85a5a";
+        ctx.fillRect(cx - s * 0.32, cy - s, s * 0.64, s * 2);
+        ctx.fillRect(cx - s, cy - s * 0.32, s * 2, s * 0.64);
+      } else if (cell.type === "factory") {
+        const pad = w * 0.1;
+        drawBlock(x + pad, y + w * 0.38, w - pad * 2, w * 0.5, w * 0.34, "#8a8272", "#5d584d");
+        const sx = x + w * 0.68, top = y + w * 0.38 - w * 0.34;
+        drawBlock(sx, top + w * 0.12, w * 0.14, w * 0.14, w * 0.5, "#6a645a", "#3f3b33");
+        if (!reducedMotion.current) {
+          for (let i = 0; i < 3; i++) {
+            const ph = ((t / 1500) + i / 3) % 1;
+            ctx.fillStyle = `rgba(190,190,195,${0.42 * (1 - ph)})`;
+            ctx.beginPath();
+            ctx.arc(sx + w * 0.07 + ph * w * 0.2, top - w * 0.4 - ph * w * 0.7, w * (0.05 + ph * 0.12), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       }
-    }
-
-    function drawPlaza(x: number, y: number, t: number) {
-      ctx.fillStyle = "#c9beae";
-      ctx.fillRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
-      const cx = x + cellSize / 2;
-      const cy = y + cellSize / 2;
-      const pulse = reducedMotion.current ? 0 : Math.sin(t / 500) * 0.15 + 0.85;
-      ctx.strokeStyle = `rgba(94,140,255,${0.5 * pulse})`;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.arc(cx, cy, cellSize * 0.22, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = "#8fa6c9";
-      ctx.beginPath();
-      ctx.arc(cx, cy, cellSize * 0.08, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    function drawSchool(x: number, y: number) {
-      const pad = cellSize * 0.14;
-      ctx.fillStyle = "#c9b896";
-      ctx.fillRect(x + pad, y + pad, cellSize - pad * 2, cellSize - pad * 2);
-      ctx.fillStyle = "#9a7fc9";
-      ctx.beginPath();
-      ctx.moveTo(x + cellSize / 2, y + pad * 0.6);
-      ctx.lineTo(x + cellSize - pad, y + pad * 1.6);
-      ctx.lineTo(x + pad, y + pad * 1.6);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    function drawHospital(x: number, y: number) {
-      const pad = cellSize * 0.14;
-      ctx.fillStyle = "#e6e6e0";
-      ctx.fillRect(x + pad, y + pad, cellSize - pad * 2, cellSize - pad * 2);
-      ctx.fillStyle = "#c96a6a";
-      const cx = x + cellSize / 2;
-      const cy = y + cellSize / 2;
-      const s = cellSize * 0.09;
-      ctx.fillRect(cx - s * 0.3, cy - s, s * 0.6, s * 2);
-      ctx.fillRect(cx - s, cy - s * 0.3, s * 2, s * 0.6);
-    }
-
-    function drawFactory(x: number, y: number, t: number) {
-      const pad = cellSize * 0.12;
-      ctx.fillStyle = "rgba(0,0,0,0.2)";
-      ctx.fillRect(x + pad + 1.5, y + pad + 1.5, cellSize - pad * 2, cellSize - pad * 2);
-      ctx.fillStyle = "#6b6558";
-      ctx.fillRect(x + pad, y + pad, cellSize - pad * 2, cellSize - pad * 2);
-      ctx.fillStyle = "#4a453c";
-      const stackX = x + cellSize * 0.65;
-      const stackTop = y + cellSize * 0.05;
-      ctx.fillRect(stackX, stackTop, cellSize * 0.12, cellSize * 0.35);
-      if (!reducedMotion.current) {
-        const puff = (t / 900) % 1;
-        ctx.fillStyle = `rgba(180,180,180,${0.4 * (1 - puff)})`;
-        ctx.beginPath();
-        ctx.arc(stackX + cellSize * 0.06, stackTop - puff * cellSize * 0.6, cellSize * (0.06 + puff * 0.08), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    function drawWater(x: number, y: number, t: number) {
-      const shimmer = reducedMotion.current ? 0 : Math.sin(t / 700 + x * 0.05) * 8;
-      ctx.fillStyle = `rgb(${58 + shimmer},${94 + shimmer},${120 + shimmer})`;
-      ctx.fillRect(x, y, cellSize, cellSize);
     }
 
     function draw(t: number) {
-      ctx.fillStyle = "#1c2418";
+      const bg = ctx.createLinearGradient(0, 0, 0, height);
+      bg.addColorStop(0, "#1a2216");
+      bg.addColorStop(1, "#121810");
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, width, height);
 
       const b = boundsRef.current;
+      // ground first, then structures row by row so taller things overlap the ones behind them
+      for (let r = b.minR; r <= b.maxR; r++) {
+        for (let c = b.minC; c <= b.maxC; c++) {
+          drawGround(getCell(r, c), r, c, offsetX + (c - b.minC) * cellSize, offsetY + (r - b.minR) * cellSize, t);
+        }
+      }
       for (let r = b.minR; r <= b.maxR; r++) {
         for (let c = b.minC; c <= b.maxC; c++) {
           const cell = getCell(r, c);
-          const x = offsetX + (c - b.minC) * cellSize;
-          const y = offsetY + (r - b.minR) * cellSize;
-
-          if (cell.type === "empty") {
-            const parity = Math.floor(cellHash(r, c, 12) * 2);
-            ctx.fillStyle = parity === 0 ? "#25301f" : "#26321f";
-            ctx.fillRect(x + 1, y + 1, cellSize - 2, cellSize - 2);
-          } else if (cell.type === "water") {
-            drawWater(x, y, t);
-          } else if (cell.type === "road" || cell.type === "bridge") {
-            drawRoad(r, c, x, y, cell.type === "bridge");
-          } else if (cell.type === "park") {
-            drawPark(x, y, r, c);
-          } else if (cell.type === "plaza") {
-            drawPlaza(x, y, t);
-          } else if (cell.type === "school") {
-            drawSchool(x, y);
-          } else if (cell.type === "hospital") {
-            drawHospital(x, y);
-          } else if (cell.type === "factory") {
-            drawFactory(x, y, t);
-          } else if (cell.type === "building") {
-            drawBuilding(cell, r, c, x, y);
-          }
+          if (cell.type === "empty" || cell.type === "water" || cell.type === "road" || cell.type === "bridge" || cell.type === "plaza") continue;
+          drawStructure(cell, r, c, offsetX + (c - b.minC) * cellSize, offsetY + (r - b.minR) * cellSize, t);
         }
       }
 

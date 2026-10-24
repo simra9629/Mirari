@@ -154,8 +154,23 @@ export function TheSock() {
       }
 
       ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = "#0c0e13";
+      const bgd = ctx.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * 0.7);
+      bgd.addColorStop(0, "#161a24");
+      bgd.addColorStop(1, "#07080c");
+      ctx.fillStyle = bgd;
       ctx.fillRect(0, 0, width, height);
+      // a faint weave under everything, like the lining of a drawer
+      ctx.strokeStyle = "rgba(160, 175, 210, 0.035)";
+      ctx.lineWidth = 1;
+      for (let i = 0; i < width; i += 9) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, height); ctx.stroke(); }
+      for (let i = 0; i < height; i += 9) { ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(width, i); ctx.stroke(); }
+      const tn = performance.now();
+      for (let i = 0; i < 34; i++) {
+        const dx = (((Math.sin(i * 71.3) * 43758.5) % 1 + 1) % 1) * width + Math.sin(tn / 2600 + i) * 14;
+        const dy = (((Math.sin(i * 19.7 + 2) * 24634.6) % 1 + 1) % 1) * height + Math.cos(tn / 3100 + i) * 12;
+        ctx.fillStyle = `rgba(210, 220, 240, ${0.04 + 0.06 * Math.abs(Math.sin(tn / 1700 + i))})`;
+        ctx.beginPath(); ctx.arc(dx, dy, 1.6, 0, Math.PI * 2); ctx.fill();
+      }
 
       const px = offsetX + (playerPos.current.x + 0.5) * cellSize;
       const py = offsetY + (playerPos.current.y + 0.5) * cellSize;
@@ -177,8 +192,8 @@ export function TheSock() {
           const cell = maze.cells[r][c];
           const x0 = offsetX + c * cellSize;
           const y0 = offsetY + r * cellSize;
-          ctx.strokeStyle = `rgba(180, 190, 210, ${alpha})`;
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = `rgba(60, 70, 96, ${alpha * 0.9})`;
+          ctx.lineWidth = Math.max(5, cellSize * 0.14);
           ctx.beginPath();
           if (cell.top) {
             ctx.moveTo(x0, y0);
@@ -197,6 +212,12 @@ export function TheSock() {
             ctx.lineTo(x0, y0 + cellSize);
           }
           ctx.stroke();
+          // stitching along the seam
+          ctx.strokeStyle = `rgba(200, 210, 235, ${alpha * 0.8})`;
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([4, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
 
           // The other sock, only once you've actually reached that spot.
           if (r === maze.goal.row && c === maze.goal.col) {
@@ -247,17 +268,38 @@ export function TheSock() {
     function drawSock(c: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, alpha: number) {
       c.save();
       c.globalAlpha = alpha;
+      const sockPath = () => {
+        c.beginPath();
+        c.moveTo(x - r * 0.35, y - r);
+        c.lineTo(x + r * 0.35, y - r);
+        c.lineTo(x + r * 0.35, y + r * 0.1);
+        c.quadraticCurveTo(x + r * 0.35, y + r * 0.75, x + r * 1.05, y + r * 0.75);
+        c.quadraticCurveTo(x + r * 1.25, y + r * 0.75, x + r * 1.1, y + r * 1.05);
+        c.quadraticCurveTo(x + r * 0.6, y + r * 1.15, x - r * 0.35, y + r * 0.9);
+        c.closePath();
+      };
+      c.fillStyle = "rgba(0,0,0,0.35)";
+      c.save(); c.translate(r * 0.12, r * 0.18); sockPath(); c.fill(); c.restore();
+      const sg = c.createLinearGradient(x - r * 0.4, y - r, x + r * 1.1, y + r);
+      sg.addColorStop(0, color);
+      sg.addColorStop(1, "rgba(20,24,36,0.9)");
+      sockPath();
       c.fillStyle = color;
-      c.beginPath();
-      // A simple rounded sock silhouette: a leg and a foot.
-      c.moveTo(x - r * 0.35, y - r);
-      c.lineTo(x + r * 0.35, y - r);
-      c.lineTo(x + r * 0.35, y + r * 0.1);
-      c.quadraticCurveTo(x + r * 0.35, y + r * 0.75, x + r * 1.05, y + r * 0.75);
-      c.quadraticCurveTo(x + r * 1.25, y + r * 0.75, x + r * 1.1, y + r * 1.05);
-      c.quadraticCurveTo(x + r * 0.6, y + r * 1.15, x - r * 0.35, y + r * 0.9);
-      c.closePath();
       c.fill();
+      c.fillStyle = sg;
+      c.globalAlpha = alpha * 0.35;
+      c.fill();
+      c.globalAlpha = alpha;
+      c.save();
+      sockPath();
+      c.clip();
+      c.fillStyle = "rgba(255,255,255,0.5)";
+      c.fillRect(x - r * 0.4, y - r, r * 0.8, r * 0.28);
+      c.fillStyle = "rgba(0,0,0,0.28)";
+      c.fillRect(x - r * 0.4, y - r * 0.55, r * 0.8, r * 0.1);
+      c.fillRect(x - r * 0.4, y - r * 0.3, r * 0.8, r * 0.1);
+      c.beginPath(); c.ellipse(x + r * 0.95, y + r * 0.9, r * 0.35, r * 0.25, 0, 0, Math.PI * 2); c.fillStyle = "rgba(255,255,255,0.3)"; c.fill();
+      c.restore();
       c.restore();
     }
 

@@ -357,13 +357,31 @@ export function Up() {
       ctx.moveTo(stringToX, stringToY);
       ctx.lineTo(attachX, attachY);
       ctx.stroke();
+      const bgrad = ctx.createRadialGradient(attachX - 2.5, attachY - 13, 1, attachX, attachY - 9, 11);
+      bgrad.addColorStop(0, "rgba(255,255,255,0.95)");
+      bgrad.addColorStop(0.25, def.color);
+      bgrad.addColorStop(1, "rgba(0,0,0,0.35)");
       ctx.fillStyle = def.color;
       ctx.beginPath();
       ctx.ellipse(attachX, attachY - 9, 7, 9, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = bgrad;
+      ctx.globalAlpha = 0.55;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = def.color;
+      ctx.beginPath();
+      ctx.moveTo(attachX - 1.8, attachY + 1.5); ctx.lineTo(attachX + 1.8, attachY + 1.5); ctx.lineTo(attachX, attachY - 1.5); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.7)";
+      ctx.beginPath();
+      ctx.ellipse(attachX - 2.6, attachY - 13, 1.6, 2.6, -0.4, 0, Math.PI * 2);
+      ctx.fill();
       if (highlight) {
-        ctx.strokeStyle = "rgba(255,255,255,0.8)";
+        ctx.strokeStyle = "rgba(255,255,255,0.85)";
         ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(attachX, attachY - 9, 7, 9, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
@@ -373,23 +391,68 @@ export function Up() {
       const flying = m === "flying" || m === "sandbox-flying";
       const sim = simRef.current;
 
+      const cameraY = flying && sim ? Math.max(0, -sim.body.y - 60) : 0;
+      const altitudeK = Math.min(1, (cameraY * WORLD_SCALE) / 2600);
+      const tNow = performance.now();
+
+      // sky deepens toward space as you climb
       const sky = ctx.createLinearGradient(0, 0, 0, height);
-      sky.addColorStop(0, "#bcd9f2");
-      sky.addColorStop(1, "#eaf4fb");
+      const mix = (a: number, b: number) => Math.round(a + (b - a) * altitudeK);
+      sky.addColorStop(0, `rgb(${mix(120, 18)},${mix(178, 28)},${mix(236, 70)})`);
+      sky.addColorStop(0.7, `rgb(${mix(196, 40)},${mix(224, 70)},${mix(248, 130)})`);
+      sky.addColorStop(1, `rgb(${mix(240, 90)},${mix(246, 120)},${mix(252, 170)})`);
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, width, height);
+      if (altitudeK > 0.35) {
+        for (let i = 0; i < 70; i++) {
+          ctx.fillStyle = `rgba(255,255,255,${(altitudeK - 0.35) * (0.3 + 0.5 * Math.abs(Math.sin(tNow / 1400 + i)))})`;
+          ctx.fillRect((((Math.sin(i * 91.7) * 43758.5) % 1 + 1) % 1) * width, (((Math.sin(i * 12.3 + 5) * 24634.6) % 1 + 1) % 1) * height, 1.4, 1.4);
+        }
+      }
+      const sunG = ctx.createRadialGradient(width * 0.82, height * 0.16, 0, width * 0.82, height * 0.16, 120);
+      sunG.addColorStop(0, `rgba(255, 244, 200, ${0.8 * (1 - altitudeK)})`);
+      sunG.addColorStop(1, "rgba(255, 244, 200, 0)");
+      ctx.fillStyle = sunG;
+      ctx.fillRect(width * 0.82 - 120, height * 0.16 - 120, 240, 240);
 
-      const cameraY = flying && sim ? Math.max(0, -sim.body.y - 60) : 0;
+      // clouds drift past at their own heights, so climbing feels like climbing
+      for (let i = 0; i < 9; i++) {
+        const worldH = 80 + i * 150;
+        const cy = height - (worldH - cameraY * WORLD_SCALE * 0.6) * 0.8 - 140;
+        if (cy < -60 || cy > height + 60) continue;
+        const cx = ((i * 233 + tNow / (60 + i * 9)) % (width + 240)) - 120;
+        ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - altitudeK * 0.7)})`;
+        for (const [dx, dy, r] of [[0, 0, 26], [28, -8, 22], [-28, 4, 20], [52, 6, 16]] as [number, number, number][]) {
+          ctx.beginPath(); ctx.arc(cx + dx, cy + dy, r, 0, Math.PI * 2); ctx.fill();
+        }
+      }
 
-      // Ground
+      // Ground: distant hills, then a lit lawn
       const groundScreenY = GROUND_SCREEN_Y + cameraY * WORLD_SCALE;
-      ctx.fillStyle = "#8fbf7a";
+      if (groundScreenY < height + 120) {
+        ctx.fillStyle = "#9cc9a4";
+        ctx.beginPath(); ctx.moveTo(0, groundScreenY);
+        for (let x = 0; x <= width; x += 20) ctx.lineTo(x, groundScreenY - 26 - Math.sin(x * 0.011) * 18 - Math.sin(x * 0.03) * 6);
+        ctx.lineTo(width, groundScreenY); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#86b88e";
+        ctx.beginPath(); ctx.moveTo(0, groundScreenY);
+        for (let x = 0; x <= width; x += 20) ctx.lineTo(x, groundScreenY - 10 - Math.sin(x * 0.02 + 2) * 10);
+        ctx.lineTo(width, groundScreenY); ctx.closePath(); ctx.fill();
+      }
+      const lawn = ctx.createLinearGradient(0, groundScreenY, 0, groundScreenY + 160);
+      lawn.addColorStop(0, "#9ed27f");
+      lawn.addColorStop(1, "#5f9a58");
+      ctx.fillStyle = lawn;
       ctx.fillRect(0, groundScreenY, width, Math.max(0, height - groundScreenY));
-      ctx.strokeStyle = "rgba(0,0,0,0.15)";
-      ctx.beginPath();
-      ctx.moveTo(0, groundScreenY);
-      ctx.lineTo(width, groundScreenY);
-      ctx.stroke();
+      ctx.strokeStyle = "rgba(60, 110, 50, 0.5)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < width; x += 14) {
+        const gy = groundScreenY + 6 + ((x * 7) % 40);
+        if (gy > height) continue;
+        ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + 2, gy - 5); ctx.moveTo(x + 4, gy); ctx.lineTo(x + 3, gy - 4); ctx.stroke();
+      }
+      ctx.fillStyle = "rgba(255,255,255,0.3)";
+      ctx.fillRect(0, groundScreenY, width, 1.5);
 
       if (flying && sim) {
         const screenPos = worldToScreen(sim.body.x, sim.body.y, cameraY);

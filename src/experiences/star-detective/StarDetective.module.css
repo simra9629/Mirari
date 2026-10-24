@@ -40,7 +40,9 @@
   padding: 16px 18px;
   border-radius: var(--radius-md);
   border: 1px solid rgba(82, 120, 214, 0.25);
-  background: rgba(10, 16, 32, 0.6);
+  border-left: 3px solid #e6b968;
+  background: linear-gradient(135deg, rgba(20, 30, 56, 0.85), rgba(10, 16, 32, 0.75));
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.4);
 }
 
 .clue {
@@ -94,10 +96,18 @@
 
 .field {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(46px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(54px, 1fr));
+  gap: 6px;
   width: 100%;
   max-width: 480px;
+  padding: 22px;
+  border-radius: 24px;
+  border: 1px solid rgba(82, 120, 214, 0.3);
+  background:
+    radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.5) 0 1px, transparent 1.5px) 0 0 / 61px 53px,
+    radial-gradient(circle at 70% 70%, rgba(255, 255, 255, 0.35) 0 1px, transparent 1.5px) 0 0 / 43px 47px,
+    radial-gradient(ellipse at 50% 30%, #16224a 0%, #080d20 80%);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5), inset 0 0 60px rgba(0, 0, 0, 0.55), 0 0 0 6px rgba(15, 22, 44, 0.9), 0 0 0 7px rgba(82, 120, 214, 0.25);
 }
 
 .starButton {
@@ -105,15 +115,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-md);
-  border: 1px solid rgba(82, 120, 214, 0.2);
-  background: rgba(20, 26, 42, 0.6);
-  transition: border-color 160ms ease, transform 160ms ease;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: border-color 160ms ease, transform 160ms ease, background 160ms ease;
 }
 
 .starButton:not(:disabled):hover {
-  border-color: rgba(82, 120, 214, 0.6);
-  transform: translateY(-2px);
+  border-color: rgba(140, 170, 255, 0.55);
+  background: radial-gradient(circle, rgba(120, 150, 255, 0.18), transparent 70%);
+  transform: scale(1.08);
 }
 
 .starDot {
@@ -148,7 +159,7 @@
 
 .starFound {
   border-color: #e6b968;
-  background: rgba(230, 185, 104, 0.12);
+  background: radial-gradient(circle, rgba(230, 185, 104, 0.25), transparent 70%);
 }
 
 .solvedPanel {

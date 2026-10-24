@@ -371,22 +371,3 @@
   pointer-events: none;
 }
 
-.stageNote {
-  position: absolute;
-  z-index: 3;
-  top: 128px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(92vw, 520px);
-  padding: 10px 18px;
-  text-align: center;
-  font-family: var(--font-display);
-  font-size: 0.92rem;
-  line-height: 1.45;
-  color: #ffe9c8;
-  background: rgba(24, 12, 20, 0.82);
-  border: 1px solid rgba(245, 111, 168, 0.4);
-  border-radius: var(--radius-md);
-  backdrop-filter: blur(8px);
-  pointer-events: none;
-}

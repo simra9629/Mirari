@@ -108,8 +108,28 @@ export function TheCode() {
         {tab === "substitution" && (
           <div className={styles.panel}>
             <svg viewBox="0 0 280 280" className={styles.wheel}>
-              <circle cx={cx} cy={cy} r={outerR} fill="none" stroke="#3a4a75" strokeWidth={1} />
-              <circle cx={cx} cy={cy} r={innerR} fill="none" stroke="#3a4a75" strokeWidth={1} />
+              <defs>
+                <linearGradient id="cd-outer" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="#2a3a66" />
+                  <stop offset="1" stopColor="#111a33" />
+                </linearGradient>
+                <linearGradient id="cd-inner" x1="1" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="#1c2b52" />
+                  <stop offset="1" stopColor="#0b1226" />
+                </linearGradient>
+                <radialGradient id="cd-boss" cx="35%" cy="30%" r="80%">
+                  <stop offset="0" stopColor="#f0d392" />
+                  <stop offset="1" stopColor="#7a5a24" />
+                </radialGradient>
+                <filter id="cd-sh"><feDropShadow dx="0" dy="6" stdDeviation="6" floodColor="#000" floodOpacity="0.55" /></filter>
+              </defs>
+              <circle cx={cx} cy={cy} r={outerR + 8} fill="url(#cd-outer)" stroke="#6a86c9" strokeWidth={1.2} filter="url(#cd-sh)" />
+              <circle cx={cx} cy={cy} r={outerR + 8} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={1} strokeDasharray="1 3.4" />
+              <circle cx={cx} cy={cy} r={innerR + 6} fill="#0a1022" stroke="#6a86c9" strokeWidth={1} />
+              {ALPHABET.map((_, i) => {
+                const a = (i / 26) * Math.PI * 2;
+                return <line key={`t${i}`} x1={cx + Math.sin(a) * (outerR + 8)} y1={cy - Math.cos(a) * (outerR + 8)} x2={cx + Math.sin(a) * (outerR + 2)} y2={cy - Math.cos(a) * (outerR + 2)} stroke="rgba(160,185,240,0.5)" strokeWidth={1} />;
+              })}
               {ALPHABET.map((letter, i) => {
                 const p = wheelPoint(i, (outerR + innerR) / 2 + 20, cx, cy);
                 return (
@@ -118,7 +138,12 @@ export function TheCode() {
                   </text>
                 );
               })}
-              <g style={{ transform: `rotate(${-shift * (360 / 26)}deg)`, transformOrigin: `${cx}px ${cy}px` }}>
+              <g style={{ transform: `rotate(${-shift * (360 / 26)}deg)`, transformOrigin: `${cx}px ${cy}px`, transition: "transform 380ms cubic-bezier(.2,.8,.2,1)" }}>
+                <circle cx={cx} cy={cy} r={innerR + 2} fill="url(#cd-inner)" stroke="#8aa4e6" strokeWidth={1.4} />
+                {ALPHABET.map((_, i) => {
+                  const a = (i / 26) * Math.PI * 2;
+                  return <line key={`it${i}`} x1={cx + Math.sin(a) * (innerR + 2)} y1={cy - Math.cos(a) * (innerR + 2)} x2={cx + Math.sin(a) * (innerR - 5)} y2={cy - Math.cos(a) * (innerR - 5)} stroke="rgba(138,164,230,0.5)" strokeWidth={1} />;
+                })}
                 {ALPHABET.map((letter, i) => {
                   const p = wheelPoint(i, innerR - 22, cx, cy);
                   return (
@@ -128,7 +153,9 @@ export function TheCode() {
                   );
                 })}
               </g>
-              <circle cx={cx} cy={cy} r={4} fill="#c86a6a" />
+              <circle cx={cx} cy={cy} r={9} fill="url(#cd-boss)" stroke="#2a1d0a" strokeWidth={1} />
+              <circle cx={cx} cy={cy} r={2.4} fill="#c86a6a" />
+              <polygon points={`${cx - 5},${cy - outerR - 14} ${cx + 5},${cy - outerR - 14} ${cx},${cy - outerR - 3}`} fill="#c86a6a" />
             </svg>
 
             <div className={styles.controls}>

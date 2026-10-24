@@ -48,7 +48,8 @@ function CupScene({ frame, total }: { frame: number; total: number }) {
 
   return (
     <g>
-      <rect x="20" y={TABLE_Y + 14} width="260" height="10" fill="#2c2f3d" />
+      <rect x="20" y={TABLE_Y + 14} width="260" height="10" rx="2" fill="url(#tr-wood)" />
+      <rect x="20" y={TABLE_Y + 14} width="260" height="2" fill="#a87a50" opacity="0.5" />
       <rect x="34" y={TABLE_Y + 24} width="10" height="46" fill="#22242f" />
       <rect x="256" y={TABLE_Y + 24} width="10" height="46" fill="#22242f" />
       <rect x="0" y={GROUND_Y + 18} width="300" height="4" fill="#1a1c26" />
@@ -63,7 +64,9 @@ function CupScene({ frame, total }: { frame: number; total: number }) {
 
       {visible && (
         <g transform={`translate(${CUP_X},${cupY})`}>
-          <path d="M -18,-20 L 18,-20 L 14,16 A 14 7 0 0 1 -14,16 Z" fill="#e8e2d5" />
+          <path d="M -18,-20 L 18,-20 L 14,16 A 14 7 0 0 1 -14,16 Z" fill="#e8e2d5" stroke="#b8b0a0" strokeWidth={0.8} />
+          <ellipse cx="0" cy="-20" rx="18" ry="4" fill="#3a2a20" />
+          <ellipse cx="0" cy="-20" rx="18" ry="4" fill="none" stroke="#fff" strokeWidth={1} opacity={0.6} />
           <path d="M -14,-20 L -8,-20 L -6,14 L -12,14 Z" fill="#fff" opacity={0.35} />
           <path d="M 15,-9 Q 33,-4 15,7" fill="none" stroke="#e8e2d5" strokeWidth={4.5} />
         </g>
@@ -156,7 +159,10 @@ const FOOTPRINTS = Array.from({ length: 7 }, (_, i) => ({
 function FootprintsScene({ frame, total }: { frame: number; total: number }) {
   return (
     <g>
-      <rect x="0" y="150" width="300" height="150" fill="#3a3327" />
+      <rect x="0" y="150" width="300" height="150" fill="url(#tr-sand)" />
+      {Array.from({ length: 40 }).map((_, i) => (
+        <circle key={`g${i}`} cx={(i * 73) % 300} cy={158 + ((i * 37) % 140)} r={0.9} fill="#fff" opacity={0.08} />
+      ))}
       <rect x="0" y="150" width="300" height="6" fill="#4a4232" opacity={0.6} />
 
       {FOOTPRINTS.map((f, i) => {
@@ -165,6 +171,7 @@ function FootprintsScene({ frame, total }: { frame: number; total: number }) {
         if (opacity <= 0) return null;
         return (
           <g key={i} transform={`translate(${f.x},${f.y}) rotate(${f.rot})`} opacity={opacity}>
+            <ellipse cx={0.8} cy={1} rx={6} ry={10} fill="#d9b890" opacity={0.25} />
             <ellipse cx={0} cy={0} rx={6} ry={10} fill="#26221a" />
             <circle cx={-2.5} cy={-11} r={1.6} fill="#26221a" />
             <circle cx={2.5} cy={-11} r={1.6} fill="#26221a" />
@@ -248,9 +255,59 @@ export function TimeReversed() {
 
         <div className={styles.sceneFrame}>
           <svg viewBox="0 0 300 300" className={styles.svg}>
+            <defs>
+              <linearGradient id="tr-wall" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#222638" />
+                <stop offset="1" stopColor="#141623" />
+              </linearGradient>
+              <linearGradient id="tr-floor" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#2a2630" />
+                <stop offset="1" stopColor="#0f0e14" />
+              </linearGradient>
+              <linearGradient id="tr-rain-sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#1a2438" />
+                <stop offset="1" stopColor="#2e4058" />
+              </linearGradient>
+              <linearGradient id="tr-sand-sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#3b3a5c" />
+                <stop offset="1" stopColor="#d89a7a" />
+              </linearGradient>
+              <linearGradient id="tr-sand" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#6a5a40" />
+                <stop offset="1" stopColor="#332a1c" />
+              </linearGradient>
+              <radialGradient id="tr-lamp" cx="50%" cy="25%" r="70%">
+                <stop offset="0" stopColor="#ffe9b8" stopOpacity="0.22" />
+                <stop offset="1" stopColor="#ffe9b8" stopOpacity="0" />
+              </radialGradient>
+              <radialGradient id="tr-vig" cx="50%" cy="50%" r="75%">
+                <stop offset="0.6" stopColor="#000" stopOpacity="0" />
+                <stop offset="1" stopColor="#000" stopOpacity="0.5" />
+              </radialGradient>
+              <linearGradient id="tr-wood" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#6b4a30" />
+                <stop offset="1" stopColor="#3a2818" />
+              </linearGradient>
+            </defs>
+            {scenarioId === "cup" && (
+              <>
+                <rect x="0" y="0" width="300" height="300" fill="url(#tr-wall)" />
+                <rect x="0" y="230" width="300" height="70" fill="url(#tr-floor)" />
+                <rect x="0" y="0" width="300" height="300" fill="url(#tr-lamp)" />
+              </>
+            )}
+            {scenarioId === "rain" && <rect x="0" y="0" width="300" height="300" fill="url(#tr-rain-sky)" />}
+            {scenarioId === "footprints" && (
+              <>
+                <rect x="0" y="0" width="300" height="160" fill="url(#tr-sand-sky)" />
+                <circle cx="230" cy="130" r="22" fill="#ffd9a8" opacity="0.9" />
+                <circle cx="230" cy="130" r="48" fill="#ffd9a8" opacity="0.18" />
+              </>
+            )}
             {scenarioId === "cup" && <CupScene frame={frame} total={scenario.totalFrames} />}
             {scenarioId === "rain" && <RainScene frame={frame} total={scenario.totalFrames} />}
             {scenarioId === "footprints" && <FootprintsScene frame={frame} total={scenario.totalFrames} />}
+            <rect x="0" y="0" width="300" height="300" fill="url(#tr-vig)" pointerEvents="none" />
           </svg>
         </div>
 
